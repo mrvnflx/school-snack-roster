@@ -5,6 +5,30 @@ import type {
   ReminderSettings, ParentChildLink
 } from './types';
 
+// Simple in-memory store for magic link tokens
+type TokenEntry = {
+  email: string;
+  expiresAt: number;
+};
+
+const tokenStore = new Map<string, TokenEntry>();
+
+export function storeMagicToken(token: string, email: string, ttlMs: number = 15 * 60 * 1000) {
+  const expiresAt = Date.now() + ttlMs;
+  tokenStore.set(token, { email, expiresAt });
+}
+
+export function consumeMagicToken(token: string): string | null {
+  const entry = tokenStore.get(token);
+  if (!entry) return null;
+  tokenStore.delete(token); // One-time use
+
+  if (Date.now() > entry.expiresAt) {
+    return null; // Expired
+  }
+  return entry.email;
+}
+
 let nextId = 1;
 function uid(): string {
   return String(nextId++);
@@ -17,11 +41,11 @@ const sections: Section[] = [
 ];
 
 const profiles: Profile[] = [
-  { id: uid(), role: 'admin', fullName: 'Admin User', phone: '+919****3210', email: 'admin@example.com', createdAt: new Date().toISOString() },
-  { id: uid(), role: 'parent', fullName: 'Priya Nair', phone: '+919****3211', email: 'priya@example.com', createdAt: new Date().toISOString() },
-  { id: uid(), role: 'parent', fullName: 'Rahul Mehta', phone: '+919****3212', email: 'rahul@example.com', createdAt: new Date().toISOString() },
-  { id: uid(), role: 'parent', fullName: 'Sara Khan', phone: '+919****3213', email: 'sara@example.com', createdAt: new Date().toISOString() },
-  { id: uid(), role: 'parent', fullName: 'Tom Fischer', phone: '+919****3214', email: 'tom@example.com', createdAt: new Date().toISOString() },
+  { id: uid(), role: 'admin', fullName: 'Admin User', phone: '+919****3210', email: 'ssr-admin@quectops.com', createdAt: new Date().toISOString() },
+  { id: uid(), role: 'parent', fullName: 'Priya Nair', phone: '+919****3211', email: 'ssr-priya@quectops.com', createdAt: new Date().toISOString() },
+  { id: uid(), role: 'parent', fullName: 'Rahul Mehta', phone: '+919****3212', email: 'ssr-rahul@quectops.com', createdAt: new Date().toISOString() },
+  { id: uid(), role: 'parent', fullName: 'Sara Khan', phone: '+919****3213', email: 'ssr-sara@quectops.com', createdAt: new Date().toISOString() },
+  { id: uid(), role: 'parent', fullName: 'Tom Fischer', phone: '+919****3214', email: 'ssr-tom@quectops.com', createdAt: new Date().toISOString() },
 ];
 
 const children: Child[] = [
@@ -113,16 +137,7 @@ function generateScheduleFor(sectionId: string, year: number, month: number) {
     const iso = d.toISOString().slice(0, 10);
     if (dow !== 0 && dow !== 6 && !holidayDates.has(iso) && !blackoutDates.has(iso)) {
       slots.push({
-        id: uid(),
-        scheduleId,
-        sectionId,
-        date: iso,
-        status: 'open',
-        childId: null,
-        parentId: null,
-        menuItemId: null,
-        signedUpAt: null,
-        createdAt: new Date().toISOString(),
+        id: uid(), scheduleId, sectionId, date: iso, status: 'open', childId: null, parentId: null, menuItemId: null, signedUpAt: null, createdAt: new Date().toISOString(),
       });
     }
     d.setDate(d.getDate() + 1);
