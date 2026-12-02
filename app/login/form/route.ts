@@ -1,6 +1,6 @@
 import { NextResponse } from "next/server";
 import { getDb } from "@/lib/db";
-import { storeMagicToken } from "@/lib/db/in-memory-tokens";
+import { storeMagicToken } from "@/lib/db/in-memory-store";
 
 const SENDER_EMAIL = "ssr-noreply@quectops.com";
 const CLOUDFLARE_API_BASE = "https://api.cloudflare.com/client/v4";
