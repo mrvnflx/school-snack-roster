@@ -17,7 +17,7 @@ export default async function RosterPage() {
 
   return (
     <AdminLayout activeHref="/admin/roster">
-      <RosterForms sections={sections} children={children} />
+      <RosterForms sections={sections} roster={children} />
     </AdminLayout>
   );
 }

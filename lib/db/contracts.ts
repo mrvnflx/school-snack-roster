@@ -1,7 +1,7 @@
 
 import type {
   Section, Holiday, BlackoutDay, MenuWithItems, ChildWithSection,
-  Slot, SlotWithDetails, SwapRequest, Notification, Schedule,
+  Slot, SlotWithDetails, SwapRequest, Schedule,
   ReminderSettings, Profile, DbResult
 } from './types';
 
@@ -86,15 +86,21 @@ export interface ReminderSettingsRepo {
 export interface ProfilesRepo {
   getById(id: string): Promise<Profile | null>;
   getByPhone(phone: string): Promise<Profile | null>;
-  getByEmail?(email: string): Promise<Profile | null>;
+  getByEmail(email: string): Promise<Profile | null>;
   listAll(): Promise<Profile[]>;
   create(id: string, phone: string, fullName?: string): Promise<void>;
-  createWithEmail?(email: string, fullName?: string, role?: 'admin' | 'parent'): Promise<Profile>;
+  createWithEmail(email: string, fullName?: string, role?: 'admin' | 'parent'): Promise<Profile>;
   updateRole(id: string, role: 'admin' | 'parent'): Promise<void>;
 }
 
 /** Auth: get current user (from Supabase or mock cookie) */
 export interface AuthRepo {
-  /** Returns null if not authenticated */
-  getUser(): Promise<{ id: string; phone?: string; role?: string; fullName?: string; email?: string } | null>;
+	/** Returns null if not authenticated */
+	getUser(): Promise<{ id: string; phone?: string; role?: string; fullName?: string; email?: string } | null>;
+}
+
+/** Magic-link token storage: one-time use, short-lived */
+export interface TokenRepo {
+	store(token: string, email: string, ttlMs?: number): Promise<void>;
+	consume(token: string): Promise<string | null>;
 }

@@ -1,6 +1,4 @@
-
-import type { AuthRepo, SectionsRepo, HolidaysRepo, BlackoutsRepo, MenusRepo, ChildrenRepo, SlotsRepo, SwapsRepo, NotificationsRepo, SchedulesRepo, ReminderSettingsRepo, ProfilesRepo } from './contracts';
-import { useInMemoryDb } from './config';
+import type { AuthRepo, SectionsRepo, HolidaysRepo, BlackoutsRepo, MenusRepo, ChildrenRepo, SlotsRepo, SwapsRepo, NotificationsRepo, SchedulesRepo, ReminderSettingsRepo, ProfilesRepo, TokenRepo } from './contracts';
 
 // In-memory
 import { inMemorySections } from './in-memory-sections';
@@ -14,19 +12,10 @@ import { inMemoryNotifications } from './in-memory-notifications';
 import { inMemorySchedules } from './in-memory-schedules';
 import { inMemoryProfiles } from './in-memory-profiles';
 import { inMemoryServerAuth } from './in-memory-server-auth';
+import { inMemoryTokens } from './in-memory-tokens';
 
-// Supabase
-import { supabaseSections } from './supabase-sections';
-import { supabaseHolidays } from './supabase-holidays';
-import { supabaseBlackouts } from './supabase-blackouts';
-import { supabaseMenus } from './supabase-menus';
-import { supabaseChildren } from './supabase-children';
-import { supabaseSlots } from './supabase-slots';
-import { supabaseSwaps } from './supabase-swaps';
-import { supabaseNotifications } from './supabase-notifications';
-import { supabaseSchedules } from './supabase-schedules';
-import { supabaseProfiles } from './supabase-profiles';
-import { supabaseAuth } from './supabase-auth';
+// D1 (Cloudflare Workers)
+import { createD1Db, getD1Database } from './d1';
 
 export interface Db {
   auth: AuthRepo;
@@ -41,49 +30,35 @@ export interface Db {
   schedules: SchedulesRepo;
   profiles: ProfilesRepo;
   reminderSettings: ReminderSettingsRepo;
+  tokens: TokenRepo;
 }
 
-export function createDb(): Db {
-  if (useInMemoryDb()) {
-    return {
-      auth: inMemoryServerAuth,
-      sections: inMemorySections,
-      holidays: inMemoryHolidays,
-      blackouts: inMemoryBlackouts,
-      menus: inMemoryMenus,
-      children: inMemoryChildren,
-      slots: inMemorySlots,
-      swaps: inMemorySwaps,
-      notifications: inMemoryNotifications,
-      schedules: inMemorySchedules,
-      profiles: inMemoryProfiles,
-      reminderSettings: { get: async () => null } as ReminderSettingsRepo, // stub — in-memory doesn't persist reminder settings
-    };
-  }
-
+export function createInMemoryDb(): Db {
   return {
-    auth: supabaseAuth,
-    sections: supabaseSections,
-    holidays: supabaseHolidays,
-    blackouts: supabaseBlackouts,
-    menus: supabaseMenus,
-    children: supabaseChildren,
-    slots: supabaseSlots,
-    swaps: supabaseSwaps,
-    notifications: supabaseNotifications,
-    schedules: supabaseSchedules,
-    profiles: supabaseProfiles,
-    reminderSettings: { get: async () => null } as ReminderSettingsRepo,
+    auth: inMemoryServerAuth,
+    sections: inMemorySections,
+    holidays: inMemoryHolidays,
+    blackouts: inMemoryBlackouts,
+    menus: inMemoryMenus,
+    children: inMemoryChildren,
+    slots: inMemorySlots,
+    swaps: inMemorySwaps,
+    notifications: inMemoryNotifications,
+    schedules: inMemorySchedules,
+    profiles: inMemoryProfiles,
+    reminderSettings: { get: async () => null } as ReminderSettingsRepo, // stub — in-memory doesn't persist reminder settings
+    tokens: inMemoryTokens,
   };
 }
 
-/** Fresh DB instance per request. Works for both in-memory and Supabase modes. */
+export function createDb(): Db {
+  const d1 = getD1Database();
+  return d1 ? createD1Db(d1) : createInMemoryDb();
+}
+
+/** Fresh Db instance per request. Works for both D1 and in-memory modes. */
 export function getDb(): Db {
   return createDb();
 }
 
-// Prefer per-request fresh instance to avoid stale state
-// For in-memory mode, call createDb() directly; for supabase, the singleton is fine
-// since Supabase clients are request-scoped via createClient()
-
-export const inMemoryDb = createDb; // For in-memory mode: call fresh each request
+export type UserRole = 'admin' | 'parent';

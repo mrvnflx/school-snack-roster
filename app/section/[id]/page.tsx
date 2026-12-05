@@ -2,7 +2,7 @@ import { redirect } from "next/navigation";
 import Link from "next/link";
 import { getDb } from "@/lib/db";
 import SlotRow, { type SlotRowSlot, type Child } from "./slot-row";
-import { requireAdmin, getCurrentYearMonth, mapToSlotRowSlot } from "@/lib/admin-helpers";
+import { getCurrentYearMonth, monthLabel, mapToSlotRowSlot } from "@/lib/admin-helpers";
 
 type MenuOption = { id: string; name: string };
 
@@ -17,6 +17,7 @@ export default async function SectionPage({
   if (!user) redirect("/login");
 
   const { year, month } = getCurrentYearMonth();
+  const label = monthLabel(year, month);
 
   const section = await db.sections.getById(sectionId);
   if (!section) redirect("/");
@@ -48,7 +49,7 @@ export default async function SectionPage({
 
       <h1 style={{ fontSize: "22px", marginBottom: 2 }}>{section.name}</h1>
       <p className="sr-muted" style={{ marginBottom: 14 }}>
-        September 2026
+        {label}
         {!hasSignedUp && myChildInThisSection && (
           <> — you haven&apos;t signed up yet</>
         )}
@@ -60,7 +61,7 @@ export default async function SectionPage({
         </div>
       ) : (
         <div className="sr-card">
-          <div className="sr-section-title">{section.name} — September 2026</div>
+          <div className="sr-section-title">{section.name} — {label}</div>
 
           {hasSignedUp && myChildInThisSection && (
             <div className="sr-banner ok">

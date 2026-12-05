@@ -1,6 +1,5 @@
 import { NextResponse } from "next/server";
 import { getDb } from "@/lib/db";
-import { storeMagicToken } from "@/lib/db/in-memory-store";
 
 const SENDER_EMAIL = "ssr-noreply@test.quectops.com";
 const CLOUDFLARE_API_BASE = "https://api.cloudflare.com/client/v4";
@@ -18,14 +17,13 @@ export async function POST(request: Request) {
 
   // Ensure profile exists or create if needed
   const db = getDb();
-  let profile = db.profiles.getByEmail ? await db.profiles.getByEmail(email) : null;
-  if (!profile && db.profiles.createWithEmail) {
+  const profile = await db.profiles.getByEmail(email);
+  if (!profile) {
     await db.profiles.createWithEmail(email);
   }
 
-  // Generate secure token
   const token = crypto.randomUUID();
-  storeMagicToken(token, email);
+  await db.tokens.store(token, email);
 
   const url = new URL(request.url);
   const origin = url.origin;
