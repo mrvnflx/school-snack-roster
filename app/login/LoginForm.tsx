@@ -4,10 +4,6 @@ import { useState, useRef, Suspense } from "react";
 import { useSearchParams } from "next/navigation";
 import { BrandHeader } from "@/components/design-system";
 
-type LoginFormProps = {
-  isInMemoryMode: boolean;
-};
-
 const DEMO_ACCOUNTS = [
   { name: "Admin User", email: "ssr-admin@quectops.com", role: "admin", desc: "Full access (admin dashboard, menus, schedules)" },
   { name: "Priya Nair", email: "ssr-priya@quectops.com", role: "parent", desc: "Parent of Aarav & Diya (Env-1)" },
@@ -16,7 +12,7 @@ const DEMO_ACCOUNTS = [
   { name: "Tom Fischer", email: "ssr-tom@quectops.com", role: "parent", desc: "Parent of Leo (Env-1)" },
 ];
 
-function LoginContent({ isInMemoryMode }: LoginFormProps) {
+function LoginContent() {
   const searchParams = useSearchParams();
   const sent = searchParams.get("sent");
   const sentEmail = searchParams.get("email") || "";
@@ -46,11 +42,11 @@ function LoginContent({ isInMemoryMode }: LoginFormProps) {
             Check Your Inbox!
           </h1>
           <p className="sr-muted" style={{ fontSize: "14px", marginBottom: 20 }}>
-            We've sent a magic sign-in link to <strong style={{ color: "var(--text)" }}>{sentEmail}</strong>.
+            We&apos;ve sent a magic sign-in link to <strong style={{ color: "var(--text)" }}>{sentEmail}</strong>.
             <br />Check your email and click the link to sign in.
           </p>
           <div style={{ background: "#F6F8F6", borderRadius: "10px", padding: "12px", marginBottom: 20, border: "1px solid #E2E8E0", fontSize: "13px", color: "var(--muted)" }}>
-            Tip: Testing locally? The magic sign-in link prints to your terminal while Cloudflare isn't configured yet.
+            Tip: Testing locally? The magic sign-in link prints to your terminal while Cloudflare isn&apos;t configured yet.
           </div>
           <a
             href="/login"
@@ -187,10 +183,10 @@ function LoginContent({ isInMemoryMode }: LoginFormProps) {
   );
 }
 
-export default function LoginForm(props: LoginFormProps) {
+export default function LoginForm() {
   return (
     <Suspense fallback={<div>Loading...</div>}>
-      <LoginContent {...props} />
+      <LoginContent />
     </Suspense>
   );
 }

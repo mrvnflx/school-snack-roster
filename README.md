@@ -1,8 +1,11 @@
 # Snack Roster
 
-A Next.js (App Router) + Supabase web app that automates school snack
-sign-ups. Mobile-first, PWA-ready, and accessible via a single URL — no app
-store install needed.
+A Next.js (App Router) web app that automates school snack sign-ups, deployed on
+**Cloudflare Workers** with **D1** for persistence. Mobile-first, PWA-ready, and
+accessible via a single URL — no app store install needed.
+
+> This branch migrates the app off the Supabase/Vercel setup described in the
+> original README. `main` stays on the current path until this PR is merged.
 
 ## About / Purpose
 
@@ -22,7 +25,7 @@ manual, paper-based monthly snack sign-up at the school noticeboard:
 
 - **Auto-generated schedules** — weekdays only, holidays and blackout days
   excluded, per section, per month (no more manual drafting).
-- **Parent self-service** — phone-OTP login, sign up / edit / cancel up to 3
+- **Parent self-service** — email magic-link login, sign up / edit / cancel up to
   days before the slot, and parent-to-parent swap requests.
 - **Admin dashboard** — manage sections, holiday calendar, blackouts, menus
   (global + per-section overrides), roster (CSV import or manual), fill-status,
@@ -38,74 +41,104 @@ product requirements and decisions log.
 
 ```
 school-snack-roster/
-├── app/              # Next.js App Router (all routes)
-├── components/       # Shared design-system components
-├── lib/              # Server actions, DB layer, helpers
-├── public/           # Static assets (favicon, icons, PWA manifest)
-├── supabase/         # DB migrations + seed
-├── docs/             # Product requirements
-└── middleware.ts     # Auth middleware
+├── app/                    # Next.js App Router (all routes)
+├── components/             # Shared design-system components
+├── lib/                    # Server actions, DB layer, helpers
+│   └── db/                 # Contracts + in-memory fallback and D1 implementations
+├── migrations/             # D1 SQL migrations + seed data
+├── public/                 # Static assets (favicon, icons, PWA manifest)
+├── docs/                   # Product requirements and deployment runbook
+├── open-next.config.ts     # OpenNext Cloudflare adapter config
+└── wrangler.jsonc          # Workers + D1 binding config
 ```
 
 The stakeholder demo is available at `/proto`. It uses fixed mock data and the
 same React presentation components and global design tokens as the main app;
 demo actions never call production server actions or modify the roster.
 
-## What's built (Phase 1–5 of the plan)
-- Full DB schema + RLS policies (`supabase/migrations/`)
-- Auto-schedule generation (weekdays only, holidays/blackouts excluded)
+## What's built
+
+- D1 schema and seed data (`migrations/0001_init.sql`, `0002_seed.sql`)
+- Auto-schedule generation (weekdays only, holidays/blackouts excluded), lazily
+  created for the first view of a month
 - Admin: sections, holiday calendar, ad-hoc blackouts, roster (CSV + manual),
   fill-status dashboard, defaulter list
-- Parent: phone-OTP login, cross-section read-only visibility, sign up /
-  edit / cancel (3-day cutoff), swap requests
-- Reminder engine as a Postgres function, logs to `notifications_log`
-  (**stubbed** — no real SMS/push sent yet, see below)
+- Parent: email magic-link login (mock personas in pre-prod), cross-section
+  read-only visibility, sign up / edit / cancel (3-day cutoff), swap requests
+- Reminder log writes (**stubbed** — no real SMS/push sent yet, see below)
 - Menu admin UI: edit the global menu and per-section overrides
 - PWA: manifest + service worker, installable to home screen, basic
   offline app-shell caching (network-first)
 
 ## Not yet built
+
 - Real SMS/push delivery (currently just logs to a table)
 - Push notifications (the manifest/SW support install + offline caching,
-  not push — that needs a push subscription flow + VAPID keys, a
-  reasonable follow-up once real SMS is wired up)
+  not push — that needs a push subscription flow + VAPID keys)
+- A production identity provider: login is the mock email flow by design for
+  pre-prod demos; the token store and profile lookup are already D1-backed.
 
-## 1. Set up Supabase
-1. Create a project at supabase.com.
-2. In the SQL editor, run the files in `supabase/migrations/` **in order**
-   (0001 → 0004), then optionally `supabase/seed.sql` for demo data.
-3. **Auth → Providers → Phone**: enable phone auth.
-   - For local dev without Twilio: **Auth → Settings → Test OTP** — add a
-     test phone number with a fixed code (e.g. `+15555550100` / `123456`)
-     so you can log in without sending real SMS.
-   - For production: connect Twilio (or another provider) in the same
-     screen — no app code changes needed, this is Supabase-native.
-4. Make yourself an admin: after your first login (creates a `profiles`
-   row automatically), run in SQL editor:
-   ```sql
-   update profiles set role = 'admin' where phone = '+15555550100';
-   ```
-5. (Optional) Enable `pg_cron` (Database → Extensions) and run the
-   `cron.schedule(...)` snippet at the bottom of `0004_reminders.sql` to
-   run the reminder engine daily.
+## Local development (in-memory, no Cloudflare needed)
 
-## 2. Run locally
 ```bash
-cp .env.local.example .env.local   # fill in your Supabase URL + anon key
 npm install
 npm run dev
 ```
 
-## 3. Deploy
-Push to a GitHub repo, import into Vercel, add the two env vars from
-`.env.local.example` in Vercel's project settings. No other config needed.
+`npm run dev` uses the in-memory mock store. Send the magic-link form (or use a
+demo persona) and open the link printed in the terminal. The in-memory store is
+also what the test suite uses.
 
-The `/proto` demo is part of the Next.js app and deploys with the other routes.
+## Cloudflare preview (D1, local)
+
+```bash
+npm install
+npm run build:cf            # Next.js + OpenNext Worker build
+npm run db:migrate:local    # applies migrations/0001 + 0002 to local D1
+npm run preview:cf          # Wrangler dev + the Worker, http://localhost:8787
+```
+
+The D1 seed creates the admin, parents, children, menu and holidays. Schedules
+and slots are generated on first view. For the magic-link email locally, add a
+`.dev.vars` file (git-ignored) with `CLOUDFLARE_ACCOUNT_ID` and
+`CLOUDFLARE_API_TOKEN`; without it the link is printed to the Wrangler log.
+
+## Deploy to Cloudflare
+
+1. Create the D1 database and paste its `database_id` into `wrangler.jsonc`:
+   ```bash
+   npx wrangler login
+   npx wrangler d1 create snack-roster
+   npx wrangler d1 migrations apply snack-roster --remote
+   ```
+2. Set the email sender credentials as a Worker secret and the account id as a
+   variable:
+   ```bash
+   npx wrangler secret put CLOUDFLARE_API_TOKEN
+   npx wrangler vars set CLOUDFLARE_ACCOUNT_ID <your-account-id>
+   ```
+3. Deploy:
+   ```bash
+   npm run deploy:cf
+   ```
+
+The Worker serves the built Next.js app from `.open-next/`; assets and the D1
+binding are wired in `wrangler.jsonc`. See
+[`docs/cloudflare-migration.md`](docs/cloudflare-migration.md) for the full
+runbook, data model, and the checks that were run.
+
+## Environment variables
+
+| Variable | Scope | Purpose |
+| --- | --- | --- |
+| `CLOUDFLARE_API_TOKEN` | Worker secret | Cloudflare Email Sending API token for magic-link email |
+| `CLOUDFLARE_ACCOUNT_ID` | Worker variable | Cloudflare account id for the email API |
+
+There are no Supabase URL/key variables. Local `next dev` needs none; the
+in-memory mode prints the magic link to the terminal.
 
 ## Swapping in real SMS later
-Two independent things currently stubbed, both swappable without touching
-app code much:
-1. **Login OTP** — configure a real provider in Supabase Auth settings.
-2. **Reminders** — `notifications_log` rows are written but `sent` stays
-   `false`. Add a small worker (Edge Function or cron job) that reads
-   unsent rows and calls your SMS/WhatsApp provider, then flips `sent`.
+
+Reminder rows are written to `notifications_log` with `sent = false`. A
+Cron Trigger can read unsent rows, call the SMS/WhatsApp provider, and flip
+`sent` — no app code changes needed.

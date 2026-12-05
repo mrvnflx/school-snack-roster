@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { requireAdmin, getCurrentYearMonth } from "@/lib/admin-helpers";
+import { requireAdmin, getCurrentYearMonth, monthLabel } from "@/lib/admin-helpers";
 import GenerateButton from "./generate-button";
 import SectionsForms from "./sections-forms";
 import AdminLayout from "./admin-layout";
@@ -7,6 +7,7 @@ import AdminLayout from "./admin-layout";
 export default async function AdminDashboard() {
   const { db, user, profile } = await requireAdmin();
   const { year, month } = getCurrentYearMonth();
+  const label = monthLabel(year, month);
 
   const sections = await db.sections.list();
 
@@ -28,7 +29,7 @@ export default async function AdminDashboard() {
     <AdminLayout activeHref="/admin">
       <div className="sr-card">
         <div className="sr-section-title">
-          Schedule auto-generated for September 2026
+          Schedule auto-generated for {label}
         </div>
         {/* Stats */}
         <div className="sr-stat-row">

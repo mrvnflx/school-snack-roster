@@ -44,7 +44,7 @@ export const inMemorySchedules: SchedulesRepo = {
         .map(b => b.date)
     );
 
-    let d = new Date(monthStart);
+    const d = new Date(monthStart);
     while (d <= monthEnd) {
       const dow = d.getDay();
       const iso = d.toISOString().slice(0, 10);

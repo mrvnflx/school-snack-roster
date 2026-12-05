@@ -5,16 +5,16 @@ import { addChildManual, linkParentToChild, importRosterCsv } from "@/lib/admin-
 
 export default function RosterForms({
   sections,
-  children,
+  roster,
 }: {
   sections: { id: string; name: string }[];
-  children: { id: string; name: string; sectionId: string; sectionName: string | null }[];
+  roster: { id: string; name: string; sectionId: string; sectionName: string | null }[];
 }) {
   const [pending, startTransition] = useTransition();
   const [childName, setChildName] = useState("");
   const [childSection, setChildSection] = useState(sections[0]?.id ?? "");
   const [linkPhone, setLinkPhone] = useState("");
-  const [linkChildId, setLinkChildId] = useState(children[0]?.id ?? "");
+  const [linkChildId, setLinkChildId] = useState(roster[0]?.id ?? "");
   const [csvLog, setCsvLog] = useState<string[] | null>(null);
   const [linkError, setLinkError] = useState<string | null>(null);
 
@@ -138,7 +138,7 @@ export default function RosterForms({
             className="sr-select"
             style={{ marginBottom: 8 }}
           >
-            {children.map((c) => (
+            {roster.map((c) => (
               <option key={c.id} value={c.id}>{c.name} ({c.sectionName ?? "?"})</option>
             ))}
           </select>
@@ -157,11 +157,11 @@ export default function RosterForms({
 
       <div className="sr-card">
         <div className="sr-section-title" style={{ marginBottom: 10 }}>
-          All children ({children.length})
+          All children ({roster.length})
         </div>
         {Object.entries(
-          children.reduce(
-            (groups: Record<string, typeof children>, c) => {
+          roster.reduce(
+            (groups: Record<string, typeof roster>, c) => {
               const key = c.sectionName || "No section";
               (groups[key] = groups[key] || []).push(c);
               return groups;

@@ -19,8 +19,12 @@ export async function requireAdmin() {
 }
 
 export function getCurrentYearMonth(): { year: number; month: number } {
-  const now = new Date();
-  return { year: now.getFullYear(), month: now.getMonth() + 1 };
+	const now = new Date();
+	return { year: now.getFullYear(), month: now.getMonth() + 1 };
+}
+
+export function monthLabel(year: number, month: number): string {
+	return new Date(year, month - 1, 1).toLocaleString("en-US", { month: "long", year: "numeric" });
 }
 
 /** Maps a DB SlotWithDetails to the flat shape expected by SlotRow component. */
